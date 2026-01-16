@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { auth, db, provider } from './firebase'
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth'
 import {
   addDoc,
   collection,
@@ -50,6 +56,9 @@ function App() {
   )
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState('')
+  const [authMessage, setAuthMessage] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
   const scoresRef = collection(db, 'scores')
 
@@ -246,15 +255,47 @@ function App() {
     try {
       await signInWithPopup(auth, provider)
       setSaveMessage('Signed in — play to set a score!')
+      setAuthMessage('Signed in with Google.')
     } catch (err) {
       console.error('Sign-in failed', err)
-      setSaveMessage('Sign-in failed. Check console for details.')
+      setAuthMessage('Google sign-in failed. Check console for details.')
+    }
+  }
+
+  const handleEmailSignUp = async () => {
+    if (!email || !password) {
+      setAuthMessage('Email and password are required.')
+      return
+    }
+    try {
+      await createUserWithEmailAndPassword(auth, email, password)
+      setAuthMessage('Account created — you are now signed in.')
+      setSaveMessage('')
+    } catch (err) {
+      console.error('Email sign-up failed', err)
+      setAuthMessage(err.message || 'Sign-up failed.')
+    }
+  }
+
+  const handleEmailSignIn = async () => {
+    if (!email || !password) {
+      setAuthMessage('Email and password are required.')
+      return
+    }
+    try {
+      await signInWithEmailAndPassword(auth, email, password)
+      setAuthMessage('Signed in with email/password.')
+      setSaveMessage('')
+    } catch (err) {
+      console.error('Email sign-in failed', err)
+      setAuthMessage(err.message || 'Sign-in failed.')
     }
   }
 
   const handleSignOut = async () => {
     await signOut(auth)
     setSaveMessage('Signed out. Playing as guest.')
+    setAuthMessage('')
   }
 
   useEffect(() => {
@@ -405,8 +446,79 @@ function App() {
             ))}
           </ol>
         </section>
+
+        <section className="card auth-card">
+          <div className="leaderboard__header">
+            <h2>Email / Password Auth</h2>
+            <p>Create an account or sign in, then compare the guest vs member view.</p>
+          </div>
+          <div className="auth-form">
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <div className="auth-form__buttons">
+              <button className="primary" onClick={handleEmailSignUp}>
+                Sign up (email)
+              </button>
+              <button className="secondary" onClick={handleEmailSignIn}>
+                Sign in (email)
+              </button>
+              <button className="ghost" onClick={handleSignIn}>
+                Sign in with Google
+              </button>
+            </div>
+            {authMessage && <p className="status status--muted">{authMessage}</p>}
+          </div>
+        </section>
+
+        <section className="card gated">
+          <div className="leaderboard__header">
+            <h2>Logged-in vs Logged-out Views</h2>
+            <p>Shows different content depending on authentication state.</p>
+          </div>
+          {user ? (
+            <div className="gated__content">
+              <div className="pill">Member view</div>
+              <p>
+                Thanks for signing in, {user.displayName || user.email || 'player'}! Your scores
+                can be saved to the cloud, and you can see member-only notes here.
+              </p>
+              <ul className="gated__list">
+                <li>Cloud save enabled for your UID</li>
+                <li>Leaderboard writes allowed by Firestore rules (auth required)</li>
+                <li>Play to set a new high score and save it</li>
+              </ul>
+            </div>
+          ) : (
+            <div className="gated__locked">
+              <div className="pill">Guest view</div>
+              <p>You are playing as a guest. Sign in to unlock cloud saves and member notes.</p>
+              <p className="hint">Guest players can still practice and keep local best scores.</p>
+            </div>
+          )}
+        </section>
+
+        <section className="card public">
+          <div className="leaderboard__header">
+            <h2>Public Content</h2>
+            <p>Accessible to everyone, even when not signed in.</p>
+          </div>
+          <p className="status--muted">
+            This section represents data anyone can read. Use Firestore rules to allow public reads
+            while keeping writes locked down, or keep both gated for authenticated users.
+          </p>
+        </section>
       </main>
-    </div>
+      </div>
   )
 }
 
